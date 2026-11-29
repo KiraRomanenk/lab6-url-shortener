@@ -81,7 +81,7 @@ function insertLink(code, url) {
     [code, url]
   );
 }
-
+// маршрути
 app.get('/health', async (req, res) => {
   try {
     await db.one('SELECT 1 AS ok');
@@ -173,6 +173,19 @@ app.delete('/api/links/:code', async (req, res) => {
     return sendError(res, 404, 'NOT_FOUND', 'Посилання не знайдено');
   }
   res.status(204).end();
+});
+
+// Перехід за коротким посиланням (має бути останнім маршрутом)
+app.get('/:code', async (req, res) => {
+  // Один запит: збільшуємо лічильник і одразу отримуємо оригінальну адресу
+  const row = await db.oneOrNone(
+    'UPDATE links SET clicks = clicks + 1 WHERE code = $1 RETURNING original_url',
+    [req.params.code]
+  );
+  if (row === null) {
+    return sendError(res, 404, 'NOT_FOUND', 'Посилання не знайдено');
+  }
+  res.redirect(302, row.original_url);
 });
 
 // ОБРОБНИК ПОМИЛОК 

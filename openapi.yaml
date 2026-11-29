@@ -1,0 +1,251 @@
+openapi: 3.0.3
+info:
+  title: URL Shortener API
+  description: Сервіс скорочення посилань. Дозволяє створювати короткі посилання, переходити за ними та рахувати переходи.
+  version: 1.0.0
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: http://localhost:8080
+    description: Локальний сервер
+security: []
+tags:
+  - name: Links
+    description: Керування короткими посиланнями
+  - name: Redirect
+    description: Перехід за коротким посиланням
+  - name: Service
+    description: Службові операції
+
+paths:
+  /api/links:
+    post:
+      tags: [Links]
+      summary: Створити коротке посилання
+      operationId: createLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewLink'
+      responses:
+        '201':
+          description: Посилання створено
+          headers:
+            Location:
+              description: Адреса створеного ресурсу
+              schema:
+                type: string
+                example: /api/links/aB3xK9
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags: [Links]
+      summary: Отримати список усіх посилань
+      operationId: listLinks
+      responses:
+        '200':
+          description: Список посилань
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Link'
+
+  /api/links/{code}:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+    get:
+      tags: [Links]
+      summary: Отримати інформацію про одне посилання
+      operationId: getLink
+      responses:
+        '200':
+          description: Інформація про посилання
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Links]
+      summary: Змінити оригінальну адресу посилання
+      operationId: updateLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLink'
+      responses:
+        '200':
+          description: Адресу змінено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Links]
+      summary: Видалити коротке посилання
+      operationId: deleteLink
+      responses:
+        '204':
+          description: Посилання видалено
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /{code}:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+    get:
+      tags: [Redirect]
+      summary: Перейти за коротким посиланням
+      description: Перенаправляє на оригінальну адресу і збільшує лічильник переходів на 1.
+      operationId: redirectToUrl
+      responses:
+        '302':
+          description: Перенаправлення на оригінальну адресу
+          headers:
+            Location:
+              description: Оригінальна адреса
+              schema:
+                type: string
+                example: https://www.wikipedia.org/
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /health:
+    get:
+      tags: [Service]
+      summary: Перевірка роботи сервера і бази даних
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Сервер і база працюють
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: База даних недоступна
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+components:
+  parameters:
+    Code:
+      name: code
+      in: path
+      required: true
+      description: Короткий код посилання
+      schema:
+        type: string
+        example: wiki
+
+  responses:
+    BadRequest:
+      description: Некоректні вхідні дані (поганий JSON, адреса або alias)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Посилання з таким кодом не існує
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Такий alias уже зайнятий
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    NewLink:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          description: Довга адреса. Лише http або https, до 2048 символів.
+          example: https://www.wikipedia.org/
+        alias:
+          type: string
+          description: Власний короткий код (необов'язково). 3-20 символів, лише латинські літери, цифри, підкреслення та дефіс. Не може бути api, docs або health.
+          example: wiki
+    UpdateLink:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          description: Нова довга адреса. Лише http або https, до 2048 символів.
+          example: https://uk.wikipedia.org/
+    Link:
+      type: object
+      required: [code, shortUrl, url, createdAt, clicks]
+      properties:
+        code:
+          type: string
+          readOnly: true
+          description: Короткий код
+          example: wiki
+        shortUrl:
+          type: string
+          readOnly: true
+          description: Повна коротка адреса
+          example: http://localhost:8080/wiki
+        url:
+          type: string
+          description: Оригінальна адреса
+          example: https://www.wikipedia.org/
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Дата створення
+        clicks:
+          type: integer
+          readOnly: true
+          description: Кількість переходів
+          example: 0
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          description: Код помилки
+          example: INVALID_URL
+        message:
+          type: string
+          description: Опис помилки
+          example: Адреса некоректна
+    Health:
+      type: object
+      required: [status, database]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        database:
+          type: string
+          enum: [up, down]

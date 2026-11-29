@@ -1,0 +1,65 @@
+# GET 200 - перевірка роботи сервера та бази даних
+curl -X 'GET' \
+  'http://localhost:8080/health' \
+  -H 'accept: */*'
+
+# POST 201 - створення короткого посилання з випадковим кодом
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://example.com/"
+}'
+
+# POST 201 - створення короткого посилання з власним alias
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://www.wikipedia.org/",
+  "alias": "wiki"
+}'
+
+# POST 409 - спроба створити посилання з уже зайнятим alias
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://www.wikipedia.org/",
+  "alias": "wiki"
+}'
+
+# GET 200 - отримати список усіх посилань
+curl -X 'GET' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*'
+
+# Перехід за коротким посиланням (редирект 302)
+curl.exe -i http://localhost:8080/wiki
+
+# GET 200 - отримати інформацію про одне посилання (перевірка лічильника clicks)
+curl -X 'GET' \
+  'http://localhost:8080/api/links/wiki' \
+  -H 'accept: */*'
+
+# PATCH 200 - змінити оригінальну адресу посилання
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/wiki' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "url": "https://uk.wikipedia.org/"
+}'
+
+# DELETE 204 - видалити коротке посилання
+curl -X 'DELETE' \
+  'http://localhost:8080/api/links/wiki' \
+  -H 'accept: */*'
+
+# GET 404 - запит неіснуючого або видаленого посилання
+curl -X 'GET' \
+  'http://localhost:8080/api/links/wiki' \
+  -H 'accept: */*'

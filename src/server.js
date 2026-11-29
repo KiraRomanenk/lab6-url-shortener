@@ -148,6 +148,33 @@ app.get('/api/links/:code', async (req, res) => {
   res.json(makeLink(row));
 });
 
+// Змінити оригінальну адресу
+app.patch('/api/links/:code', async (req, res) => {
+  const body = req.body || {};
+
+  if (!isValidUrl(body.url)) {
+    return sendError(res, 400, 'INVALID_URL', 'Адреса має бути коректним http або https посиланням');
+  }
+
+  const row = await db.oneOrNone(
+    `UPDATE links SET original_url = $1 WHERE code = $2 RETURNING ${FIELDS}`,
+    [body.url, req.params.code]
+  );
+  if (row === null) {
+    return sendError(res, 404, 'NOT_FOUND', 'Посилання не знайдено');
+  }
+  res.json(makeLink(row));
+});
+
+// Видалити посилання
+app.delete('/api/links/:code', async (req, res) => {
+  const result = await db.result('DELETE FROM links WHERE code = $1', [req.params.code]);
+  if (result.rowCount === 0) {
+    return sendError(res, 404, 'NOT_FOUND', 'Посилання не знайдено');
+  }
+  res.status(204).end();
+});
+
 // ОБРОБНИК ПОМИЛОК 
 app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') {
